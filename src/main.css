@@ -382,3 +382,6 @@ html{scroll-padding-top:112px}
  .word{transform:none;opacity:1}.reveal{filter:none}
  .split.in .grad{animation:none}
 }
+/* navbar overlap fix hero */
+.hero-stage{padding-top:96px}
+@media(max-width:700px){.hero-stage{padding-top:84px}}
