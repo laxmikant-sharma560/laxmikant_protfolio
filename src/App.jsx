@@ -1,17 +1,18 @@
-import { sitting, style } from './photos.js';
-import { poster, finalFrame } from './poster.js';
+import { sitting } from './photos.js';
+import { walkPosterFirst, walkPosterLast, workPosterFirst, workPosterLast, wavePosterFirst, wavePosterLast } from './segposters.js';
 import { useEffect, useRef, useState } from 'react'
 
 const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v))
 const seg=(p,a,b)=>clamp((p-a)/(b-a))
 const lerp=(a,b,t)=>a+(b-a)*t
 const ease=t=>1-Math.pow(1-t,3)
+const reducedMotion=()=>typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const skills=[['Python','Core language · OOP · scripting','Py'],['Django','Web apps · ORM · auth','Dj'],['React','Components · hooks · UI','Re'],['REST APIs','Design · JSON · integration','API'],['MySQL','Queries · schema design','My'],['PostgreSQL','Relational data · joins','Pg'],['JavaScript','ES6+ · DOM · async','JS'],['Pandas','Data cleaning · analysis','Pd']]
 const projects=[
  {n:'01',title:'E-Commerce Website',tag:'Amazon-style storefront',text:'Product listing, cart flow and a responsive shopping interface built with modern front-end patterns.',stack:['React','JavaScript','CSS']},
  {n:'02',title:'Car Rental System',tag:'Booking workflow',text:'Browse cars, check availability and manage rental bookings through a clean, database-backed flow.',stack:['Python','Django','MySQL']},
- {n:'03',title:'Portfolio Website',tag:'This site · cinematic',text:'A scroll-driven cinematic portfolio — walk in, sit down, start working, wave hello. Frame-by-frame canvas scrubbing.',stack:['React','Vite','Canvas']},
+ {n:'03',title:'Portfolio Website',tag:'This site · cinematic',text:'A scroll-driven cinematic portfolio in three scenes — walk in, start working, wave hello. Frame-by-frame canvas scrubbing.',stack:['React','Vite','Canvas']},
  {n:'04',title:'Management System',tag:'CRUD application',text:'Full create-read-update-delete management app with MySQL storage and an admin-friendly interface.',stack:['Django','MySQL','Bootstrap']},
 ]
 const exp=[
@@ -20,28 +21,55 @@ const exp=[
  {date:'2022 — 2026',role:'B.Tech, Computer Science',org:'IPS Academy, Indore',text:'Institute of Engineering and Science. Graduated 2026 with a focus on software development and data.'},
 ]
 
-function useReveal(){useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add('in')),{threshold:.12});document.querySelectorAll('.reveal').forEach(el=>io.observe(el));return()=>io.disconnect()},[])}
+function useReveal(){useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add('in')),{threshold:.1});document.querySelectorAll('.reveal').forEach(el=>io.observe(el));return()=>io.disconnect()},[])}
 
-export default function App(){
- const trackRef=useRef(null),canvasRef=useRef(null),imagesRef=useRef([]),progressRef=useRef({target:0,smooth:0})
- const [p,setP]=useState(0),[loaded,setLoaded]=useState(0)
- const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches
- useReveal()
- useEffect(()=>{if(reduced)return;let cancelled=false;import('./frames.js').then(({frames})=>{if(cancelled)return;const imgs=frames.map(src=>{const im=new Image();im.src=src;return im});imagesRef.current=imgs;let done=0;imgs.forEach(im=>{const fin=()=>{done++;if(!cancelled)setLoaded(done/imgs.length)};if(im.complete)fin();else{im.onload=fin;im.onerror=fin}im.decode?.().catch(()=>{})})}).catch(()=>{});return()=>{cancelled=true}},[reduced])
+/* Reusable scroll-scrub cinematic scene.
+   loader: () => import('./segX.js').then(m=>m.xFrames) — fetched only when near viewport.
+   Track is tall, stage sticky; progress maps to frame index with lerp smoothing. */
+function Scene({loader,posterFirst,posterLast,label,className='',trackClass='',focal=.62,onProgress,children}){
+ const trackRef=useRef(null),canvasRef=useRef(null),imagesRef=useRef([]),progRef=useRef({target:0,smooth:0})
+ const [loaded,setLoaded]=useState(0),[p,setP]=useState(0)
+ const reduced=reducedMotion()
+ // lazy-load segment frames when approaching
+ useEffect(()=>{
+  if(reduced)return
+  let cancelled=false,started=false
+  const start=()=>{if(started)return;started=true;loader().then(frames=>{if(cancelled)return;const imgs=frames.map(src=>{const im=new Image();im.src=src;return im});imagesRef.current=imgs;let done=0;imgs.forEach(im=>{const fin=()=>{done++;if(!cancelled)setLoaded(done/imgs.length)};if(im.complete)fin();else{im.onload=fin;im.onerror=fin}im.decode?.().catch(()=>{})})}).catch(()=>{})}
+  const el=trackRef.current
+  if(!el){start();return}
+  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){start();io.disconnect()}},{rootMargin:'900px 0px'})
+  io.observe(el)
+  return()=>{cancelled=true;io.disconnect()}
+ },[reduced]) // eslint-disable-line
  useEffect(()=>{
   const canvas=canvasRef.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx)return
-  let raf=0,lastIdx=-1
-  const draw=idx=>{const imgs=imagesRef.current;let im=imgs[idx];if(!im?.complete||!im.naturalWidth){for(let d=1;d<imgs.length;d++){const a=imgs[idx-d],b=imgs[idx+d];if(a?.complete&&a.naturalWidth){im=a;break}if(b?.complete&&b.naturalWidth){im=b;break}}}if(!im?.complete||!im.naturalWidth)return;const cw=canvas.width,ch=canvas.height,scale=Math.max(cw/im.naturalWidth,ch/im.naturalHeight),w=im.naturalWidth*scale,h=im.naturalHeight*scale,x=(cw-w)*.62,y=(ch-h)*.5;ctx.fillStyle='#050510';ctx.fillRect(0,0,cw,ch);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(im,x,y,w,h)}
-  const resize=()=>{const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.round(canvas.clientWidth*dpr);canvas.height=Math.round(canvas.clientHeight*dpr);lastIdx=-1}
+  let raf=0,lastIdx=-1,visible=true
+  const draw=idx=>{const imgs=imagesRef.current;let im=imgs[idx];if(!im?.complete||!im.naturalWidth){for(let d=1;d<imgs.length;d++){const a=imgs[idx-d],b=imgs[idx+d];if(a?.complete&&a.naturalWidth){im=a;break}if(b?.complete&&b.naturalWidth){im=b;break}}}if(!im?.complete||!im.naturalWidth)return;const cw=canvas.width,ch=canvas.height,scale=Math.max(cw/im.naturalWidth,ch/im.naturalHeight),w=im.naturalWidth*scale,h=im.naturalHeight*scale,x=(cw-w)*focal,y=(ch-h)*.5;ctx.fillStyle='#050510';ctx.fillRect(0,0,cw,ch);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(im,x,y,w,h)}
+  const resize=()=>{const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.max(2,Math.round(canvas.clientWidth*dpr));canvas.height=Math.max(2,Math.round(canvas.clientHeight*dpr));lastIdx=-1}
   resize();window.addEventListener('resize',resize)
-  if(reduced){const im=new Image();im.src=finalFrame;im.onload=()=>{imagesRef.current=[im];draw(0)};setP(1);return()=>window.removeEventListener('resize',resize)}
-  const tick=()=>{const el=trackRef.current;if(el){const total=el.offsetHeight-window.innerHeight;progressRef.current.target=total>0?clamp(-el.getBoundingClientRect().top/total):0}const pr=progressRef.current;pr.smooth+=(pr.target-pr.smooth)*.085;if(Math.abs(pr.target-pr.smooth)<.0004)pr.smooth=pr.target;const n=imagesRef.current.length;if(n){const idx=Math.round(pr.smooth*(n-1));if(idx!==lastIdx){draw(idx);lastIdx=idx}}setP(prev=>Math.abs(prev-pr.smooth)>.0015?pr.smooth:prev);raf=requestAnimationFrame(tick)}
-  raf=requestAnimationFrame(tick);return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize)}
- },[reduced,loaded>0])
+  const vio=new IntersectionObserver(es=>{visible=es.some(e=>e.isIntersecting)},{rootMargin:'200px 0px'})
+  if(trackRef.current)vio.observe(trackRef.current)
+  if(reduced){const im=new Image();im.src=posterLast;im.onload=()=>{imagesRef.current=[im];draw(0)};setP(1);onProgress?.(1);return()=>{window.removeEventListener('resize',resize);vio.disconnect()}}
+  const tick=()=>{raf=requestAnimationFrame(tick);if(!visible)return;const el=trackRef.current;if(el){const total=el.offsetHeight-window.innerHeight;progRef.current.target=total>0?clamp(-el.getBoundingClientRect().top/total):0}const pr=progRef.current;pr.smooth+=(pr.target-pr.smooth)*.09;if(Math.abs(pr.target-pr.smooth)<.0004)pr.smooth=pr.target;const n=imagesRef.current.length;if(n){const idx=Math.round(pr.smooth*(n-1));if(idx!==lastIdx){draw(idx);lastIdx=idx}}setP(prev=>{if(Math.abs(prev-pr.smooth)>.0015){onProgress?.(pr.smooth);return pr.smooth}return prev})}
+  raf=requestAnimationFrame(tick)
+  return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);vio.disconnect()}
+ },[reduced,loaded>0]) // eslint-disable-line
+ return(
+  <div ref={trackRef} className={`scene-track ${trackClass}`}>
+   <div className={`scene-stage ${className}`}>
+    <img src={reduced?posterLast:posterFirst} alt="" aria-hidden="true" className="scene-poster" style={{opacity:loaded>.02?0:1}}/>
+    <canvas ref={canvasRef} className="scene-canvas" role="img" aria-label={label}/>
+    <div className="scene-scrim" aria-hidden="true"/><div className="scene-vignette" aria-hidden="true"/><div className="film-grain" aria-hidden="true"/>
+    {loaded>0&&loaded<1&&<div className="scene-loading"><i style={{width:`${Math.round(loaded*100)}%`}}/></div>}
+    {typeof children==='function'?children(p):children}
+   </div>
+  </div>
+ )
+}
 
- const stage=(a,b)=>{const inn=ease(seg(p,a,a+.06)),out=1-seg(p,b-.045,b);return{opacity:inn*out,transform:`translateY(${lerp(46,-22,seg(p,a,b))}px) scale(${lerp(.965,1,inn)})`,filter:`blur(${lerp(8,0,inn)}px)`,pointerEvents:'none'}}
- const wave=ease(seg(p,.82,.94))
- const active=p<.31?0:p<.56?1:p<.81?2:3
+export default function App(){
+ const [heroP,setHeroP]=useState(0)
+ useReveal()
  const tilt=e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;e.currentTarget.style.transform=`perspective(900px) rotateY(${x*7}deg) rotateX(${-y*7}deg) translateY(-6px)`}
  const untilt=e=>{e.currentTarget.style.transform=''}
 
@@ -53,48 +81,23 @@ export default function App(){
     <div className="nav-links"><a href="#about">About</a><a href="#skills">Skills</a><a href="#experience">Experience</a><a href="#projects">Projects</a></div>
     <a href="#contact" className="nav-cta">Hire me <span>↗</span></a>
    </nav>
-   <div className="nav-progress" style={{transform:`scaleX(${p})`}}/>
+   <div className="nav-progress" style={{transform:`scaleX(${heroP})`}}/>
   </header>
 
-  <section id="top" ref={trackRef} className="hero-track">
-   <div className="hero-stage">
-    <img src={poster} alt="" aria-hidden="true" className="hero-poster" style={{opacity:loaded>.02?0:1}}/>
-    <canvas ref={canvasRef} className="hero-canvas" role="img" aria-label="Laxmikant Sharma walks in, sits at his desk, works on a laptop and waves hello as you scroll"/>
-    <div className="hero-scrim" aria-hidden="true"/><div className="hero-vignette" aria-hidden="true"/><div className="film-grain" aria-hidden="true"/>
-    <div className="hero-frame" aria-hidden="true"><i className="c tl"/><i className="c tr"/><i className="c bl"/><i className="c br"/></div>
-    {loaded>0&&loaded<1&&<div className="hero-loading"><i style={{width:`${Math.round(loaded*100)}%`}}/></div>}
-
-    <div className="hero-copy">
-     <div className="stage-copy" style={stage(0,.3)}>
+  {/* SCENE 1 — WALK IN (hero) */}
+  <section id="top" className="scene-wrap">
+   <Scene loader={()=>import('./segwalk.js').then(m=>m.walkFrames)} posterFirst={walkPosterFirst} posterLast={walkPosterLast}
+    label="Laxmikant Sharma walks into his studio as you scroll" trackClass="hero-track" onProgress={setHeroP}>
+    {p=>{const intro=ease(seg(p,0,.18)),role=ease(seg(p,.55,.85));return(<>
+     <div className="scene-copy">
       <p className="pill"><i/> 01 · Scroll — I am walking in</p>
-      <h1 className="hero-title">HI, I AM<br/><span className="grad">LAXMIKANT</span><br/>SHARMA</h1>
+      <h1 className="hero-title" style={{opacity:intro,transform:`translateY(${lerp(40,0,intro)}px)`}}>HI, I AM<br/><span className="grad">LAXMIKANT</span><br/>SHARMA</h1>
+      <p className="hero-sub" style={{opacity:role,transform:`translateY(${lerp(24,0,role)}px)`}}>Python Full Stack Developer · Indore, India</p>
      </div>
-     <div className="stage-copy" style={stage(.32,.55)}>
-      <p className="pill"><i/> 02 · Take a seat</p>
-      <h2 className="hero-title">PYTHON<br/><span className="grad">FULL STACK</span><br/>DEVELOPER</h2>
-      <p className="hero-sub">Indore, India · Open to work</p>
-     </div>
-     <div className="stage-copy" style={stage(.57,.8)}>
-      <p className="pill"><i/> 03 · Now, to work</p>
-      <h2 className="hero-title">I BUILD WEB<br/>APPS WITH<br/><span className="grad">PYTHON &amp; REACT</span></h2>
-      <p className="hero-sub">Django · REST APIs · MySQL · PostgreSQL</p>
-     </div>
-     <div className="stage-copy" style={{opacity:wave,transform:`translateY(${lerp(46,0,wave)}px) scale(${lerp(.965,1,wave)})`,pointerEvents:wave>.6?'auto':'none'}}>
-      <p className="pill"><i/> 04 · Hello! 👋</p>
-      <h2 className="hero-title">LET&rsquo;S BUILD<br/><span className="grad">SOMETHING</span><br/>GREAT</h2>
-      <div className="hero-actions"><a href="#projects" className="btn-primary">View my work ↗</a><a href="#contact" className="btn-ghost">Contact me</a></div>
-     </div>
-    </div>
-
-    <div className="progress-rail" aria-hidden="true">
-     {['Walk in','Sit','Work','Hello'].map((label,i)=>(
-      <div key={label} className={`rail-step ${active===i?'on':''} ${active>i?'done':''}`}>
-       <span className="rail-num">0{i+1}</span><span className="rail-line"><i style={{transform:`scaleY(${clamp(seg(p,i*.25,(i+1)*.25))})`}}/></span><span className="rail-label">{label}</span>
-      </div>))}
-    </div>
-    <div className="scroll-cue" style={{opacity:1-seg(p,.04,.14)}}><span className="mouse"><i/></span><span>Scroll to enter</span></div>
-    <div className="hero-meta" aria-hidden="true"><span>EST. 2026</span><span>INDORE · INDIA</span></div>
-   </div>
+     <div className="scene-rail" aria-hidden="true"><span className="rail-num">01</span><span className="rail-line"><i style={{transform:`scaleY(${p})`}}/></span><span className="rail-label">Walk in</span></div>
+     <div className="scroll-cue" style={{opacity:1-seg(p,.55,.85)}}><span className="mouse"><i/></span><span>Scroll to enter</span></div>
+    </>)}}
+   </Scene>
   </section>
 
   <main className="content">
@@ -110,6 +113,21 @@ export default function App(){
      </div>
      <figure className="about-figure reveal"><img src={sitting} alt="Portrait of Laxmikant Sharma" loading="lazy"/><figcaption><span>Laxmikant Sharma</span><span>Python Full Stack Developer</span></figcaption></figure>
     </div>
+   </section>
+
+   {/* SCENE 2 — LAPTOP / WORK, right before Skills */}
+   <section className="scene-wrap scene-panel-wrap" aria-label="Laxmikant working on his laptop">
+    <Scene loader={()=>import('./segwork.js').then(m=>m.workFrames)} posterFirst={workPosterFirst} posterLast={workPosterLast}
+     label="Laxmikant sits down and starts working on his laptop as you scroll" trackClass="panel-track" className="panel-stage">
+     {p=>{const t=ease(seg(p,.08,.4));return(<>
+      <div className="scene-copy panel-copy">
+       <p className="pill"><i/> 02 · Take a seat</p>
+       <h2 className="panel-title" style={{opacity:t,transform:`translateY(${lerp(40,0,t)}px)`}}>NOW,<br/><span className="grad">TO WORK</span></h2>
+       <p className="hero-sub" style={{opacity:ease(seg(p,.35,.65))}}>I build web apps with Python &amp; React</p>
+      </div>
+      <div className="scene-rail" aria-hidden="true"><span className="rail-num">02</span><span className="rail-line"><i style={{transform:`scaleY(${p})`}}/></span><span className="rail-label">Work</span></div>
+     </>)}}
+    </Scene>
    </section>
 
    <section id="skills" className="section">
@@ -139,17 +157,24 @@ export default function App(){
      </article>))}</div>
    </section>
 
-   <section id="contact" className="section contact-section">
-    <div className="glass contact-box reveal">
-     <img src={style} alt="Laxmikant Sharma" className="contact-photo" loading="lazy"/>
-     <div>
-      <p className="pill"><i/> Contact</p>
-      <h2 className="contact-title">LET&rsquo;S<br/><span className="grad">TALK 👋</span></h2>
-      <p className="contact-text">I am open to Python / Associate Software Developer roles in Indore and beyond. The fastest way to reach me is email.</p>
-      <div className="hero-actions"><a className="btn-primary" href="mailto:slaxmikant560@gmail.com">slaxmikant560@gmail.com ↗</a><a className="btn-ghost" href="https://github.com/laxmikant-sharma560" target="_blank" rel="noreferrer">GitHub ↗</a></div>
-      <p className="contact-loc">📍 Indore, Madhya Pradesh, India</p>
-     </div>
-    </div>
+   {/* SCENE 3 — HEY / WAVE, replacing last photo, with contact CTA */}
+   <section id="contact" className="scene-wrap scene-panel-wrap" aria-label="Laxmikant waves hello">
+    <Scene loader={()=>import('./segwave.js').then(m=>m.waveFrames)} posterFirst={wavePosterFirst} posterLast={wavePosterLast}
+     label="Laxmikant turns to the camera, smiles and waves hello as you scroll" trackClass="panel-track wave-track" className="panel-stage">
+     {p=>{const t=ease(seg(p,.1,.45)),cta=ease(seg(p,.55,.85));return(<>
+      <div className="scene-copy panel-copy">
+       <p className="pill"><i/> 03 · Hello! 👋</p>
+       <h2 className="panel-title" style={{opacity:t,transform:`translateY(${lerp(40,0,t)}px)`}}>LET&rsquo;S BUILD<br/><span className="grad">SOMETHING GREAT</span></h2>
+       <p className="contact-text scene-contact-text" style={{opacity:cta}}>Open to Python / Associate Software Developer roles in Indore and beyond.</p>
+       <div className="hero-actions" style={{opacity:cta,transform:`translateY(${lerp(24,0,cta)}px)`,pointerEvents:cta>.5?'auto':'none'}}>
+        <a className="btn-primary" href="mailto:slaxmikant560@gmail.com">slaxmikant560@gmail.com ↗</a>
+        <a className="btn-ghost" href="https://github.com/laxmikant-sharma560" target="_blank" rel="noreferrer">GitHub ↗</a>
+       </div>
+       <p className="contact-loc" style={{opacity:cta}}>📍 Indore, Madhya Pradesh, India</p>
+      </div>
+      <div className="scene-rail" aria-hidden="true"><span className="rail-num">03</span><span className="rail-line"><i style={{transform:`scaleY(${p})`}}/></span><span className="rail-label">Hello</span></div>
+     </>)}}
+    </Scene>
    </section>
   </main>
   <footer className="footer"><span>© {new Date().getFullYear()} Laxmikant Sharma</span><span>Python · Django · React</span><a href="#top">Back to top ↑</a></footer>
