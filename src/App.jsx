@@ -67,15 +67,31 @@ function Scene({loader,posterFirst,posterLast,label,className='',trackClass='',f
  )
 }
 
+const roles=['Python Developer','Django Developer','React Developer','Full Stack Developer']
+function RotatingRole(){
+ const [i,setI]=useState(0)
+ useEffect(()=>{
+  if(reducedMotion())return
+  const id=setInterval(()=>setI(v=>(v+1)%roles.length),2300)
+  return()=>clearInterval(id)
+ },[])
+ return(<span className="role-rotator" aria-label={roles.join(', ')}>
+  <span key={roles[i]} className="role-word grad" aria-hidden="true">{roles[i]}</span>
+  <span className="role-dots" aria-hidden="true">{roles.map((r,d)=><i key={r} className={d===i?'on':''}/>)}</span>
+ </span>)
+}
+
 export default function App(){
  const [heroP,setHeroP]=useState(0)
+ const [navHidden,setNavHidden]=useState(false)
+ useEffect(()=>{const el=document.getElementById('contact');if(!el)return;const io=new IntersectionObserver(es=>es.forEach(e=>setNavHidden(e.isIntersecting)),{rootMargin:'-42% 0px -42% 0px',threshold:0});io.observe(el);return()=>io.disconnect()},[])
  useReveal()
  const tilt=e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;e.currentTarget.style.transform=`perspective(900px) rotateY(${x*7}deg) rotateX(${-y*7}deg) translateY(-6px)`}
  const untilt=e=>{e.currentTarget.style.transform=''}
 
  return(<div className="site">
   <div className="ambient" aria-hidden="true"><i className="orb o1"/><i className="orb o2"/><i className="orb o3"/></div>
-  <header className="nav">
+  <header className={`nav${navHidden?' nav-hidden':''}`} aria-hidden={navHidden}>
    <nav className="nav-in">
     <a href="#top" className="logo">LAXMIKANT<span>.</span></a>
     <div className="nav-links"><a href="#about">About</a><a href="#skills">Skills</a><a href="#experience">Experience</a><a href="#projects">Projects</a></div>
@@ -90,7 +106,6 @@ export default function App(){
     label="Laxmikant Sharma walks into his studio as you scroll" trackClass="hero-track" focal={.72} onProgress={setHeroP}>
     {p=>{const intro=ease(seg(p,0,.18)),role=ease(seg(p,.55,.85));return(<>
      <div className="scene-copy">
-      <p className="pill"><i/> 01 · Scroll — I am walking in</p>
       <h1 className="hero-title" style={{opacity:intro,transform:`translateY(${lerp(40,0,intro)}px)`}}>HI, I AM<br/><span className="grad">LAXMIKANT</span><br/>SHARMA</h1>
       <p className="hero-sub" style={{opacity:role,transform:`translateY(${lerp(24,0,role)}px)`}}>Python Full Stack Developer · Indore, India</p>
      </div>
@@ -103,15 +118,25 @@ export default function App(){
   <main className="content">
    <div className="marquee" aria-hidden="true"><div className="marquee-track">{Array(2).fill(['PYTHON','DJANGO','REACT','REST APIs','MYSQL','POSTGRESQL','JAVASCRIPT','PANDAS']).flat().map((s,i)=><span key={i}>{s}<em>✦</em></span>)}</div></div>
 
-   <section id="about" className="section">
-    <div className="reveal section-head"><p className="pill"><i/> About me</p><h2 className="section-title">DEVELOPER FIRST.<br/><span className="grad">LEARNER ALWAYS.</span></h2></div>
-    <div className="about-grid">
-     <div className="glass about-card reveal">
-      <p>I am a <strong>2026 B.Tech Computer Science</strong> graduate from <strong>IPS Academy, Indore</strong>, with hands-on internship experience building Python and Django web applications, REST APIs and React interfaces — plus data analysis work with Pandas.</p>
-      <p>I like turning ideas into working, database-backed products, and I am looking for my first full-time developer role.</p>
+   <section id="about" className="section about-section">
+    <div className="about-hero reveal">
+     <span className="about-bgword" aria-hidden="true">ABOUT</span>
+     <span className="about-glow about-glow-a" aria-hidden="true"/><span className="about-glow about-glow-b" aria-hidden="true"/>
+     <div className="about-copy">
+      <p className="pill"><i/> About me</p>
+      <h2 className="about-hi">Hi, I&rsquo;m <span className="grad">Laxmikant.</span></h2>
+      <p className="about-iam">I am a <RotatingRole/></p>
+      <div className="about-text">
+       <p>I am a <strong>2026 B.Tech Computer Science</strong> graduate from <strong>IPS Academy, Indore</strong>, with hands-on internship experience building Python and Django web applications, REST APIs and React interfaces — plus data analysis work with Pandas.</p>
+       <p>I like turning ideas into working, database-backed products, and I am looking for my first full-time developer role.</p>
+      </div>
       <div className="stats">{[['2','Internships'],['4+','Projects'],['2026','B.Tech CSE']].map(([n,l])=><div key={l} className="stat"><strong>{n}</strong><span>{l}</span></div>)}</div>
      </div>
-     <figure className="about-figure reveal"><img src={sitting} alt="Portrait of Laxmikant Sharma" loading="lazy"/><figcaption><span>Laxmikant Sharma</span><span>Python Full Stack Developer</span></figcaption></figure>
+     <figure className="about-figure">
+      <img src={sitting} alt="Portrait of Laxmikant Sharma" loading="lazy"/>
+      <span className="about-badge about-badge-top"><i/> Open to work</span>
+      <figcaption><span>Laxmikant Sharma</span><span>Indore, India</span></figcaption>
+     </figure>
     </div>
    </section>
 
