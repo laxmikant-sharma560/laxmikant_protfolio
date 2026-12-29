@@ -392,3 +392,5 @@ html{scroll-padding-top:112px}
 /* navbar never overlays video: hero stage starts below nav */
 .hero-stage{top:92px!important;height:calc(100svh - 92px)!important}
 @media(max-width:700px){.hero-stage{top:84px!important;height:calc(100svh - 84px)!important}}
+.hero-track .scene-stage{top:92px!important;height:calc(100svh - 92px)!important}
+@media(max-width:700px){.hero-track .scene-stage{top:84px!important;height:calc(100svh - 84px)!important}}
