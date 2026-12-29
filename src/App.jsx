@@ -1,4 +1,4 @@
-import { sitting } from './photos.js';
+const sitting='/laxmikant-sitting.jpg';
 import { walkPosterFirst, walkPosterLast, workPosterFirst, workPosterLast, wavePosterFirst, wavePosterLast } from './segposters.js';
 import { useEffect, useRef, useState } from 'react'
 
@@ -18,7 +18,11 @@ const projects=[
 const exp=[
  {date:'Feb 2026 — Apr 2026',role:'Data Analyst Intern',org:'Unified Mentor',text:'Data cleaning, analysis and reporting with Pandas — turning raw data into clear, decision-ready insights.'},
  {date:'Dec 2024 — Jun 2025',role:'Python Full Stack Developer Intern',org:'Annova Solutions',text:'Built Python and Django web applications with RESTful APIs, React front ends, MySQL/PostgreSQL databases, Git and Agile workflows.'},
- {date:'2022 — 2026',role:'B.Tech, Computer Science',org:'IPS Academy, Indore',text:'Institute of Engineering and Science. Graduated 2026 with a focus on software development and data.'},
+]
+
+const edu=[
+ {date:'2022 — 2026',degree:'B.Tech, Computer Science',org:'Institute of Engineering and Science, IPS Academy, Indore',score:'CGPA 7.0 / 10',text:'Software development, data structures, databases and web technologies — graduated 2026.'},
+ {date:'Higher Secondary',degree:'Higher Secondary (12th)',org:'Grace Higher Secondary School, Barwaha',score:'72%',text:'Science stream foundation before engineering.'},
 ]
 
 function useReveal(){useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);setTimeout(()=>{e.target.style.transitionDelay='0ms'},1100)}}),{threshold:.12,rootMargin:'0px 0px -6% 0px'});document.querySelectorAll('.reveal,.split').forEach(el=>io.observe(el));return()=>io.disconnect()},[])}
@@ -143,7 +147,7 @@ export default function App(){
   <header className={`nav${navHidden?' nav-hidden':''}`} aria-hidden={navHidden}>
    <nav className="nav-in">
     <a href="#top" className="logo">LAXMIKANT<span>.</span></a>
-    <div className="nav-links"><a href="#about">About</a><a href="#skills">Skills</a><a href="#experience">Experience</a><a href="#projects">Projects</a></div>
+    <div className="nav-links"><a href="#about">About</a><a href="#skills">Skills</a><a href="#experience">Experience</a><a href="#education">Education</a><a href="#projects">Projects</a></div>
     <a href="#contact" className="nav-cta">Hire me <span>↗</span></a>
    </nav>
    <div className="nav-progress" style={{transform:`scaleX(${scrollP})`}}/>
@@ -215,6 +219,15 @@ export default function App(){
     <div className="timeline">{exp.map((e,i)=>(
      <article key={e.role} className="tl-item reveal" style={{transitionDelay:`${i*70}ms`}}>
       <span className="tl-dot"/><div className="glass tl-card"><p className="tl-date">{e.date}</p><h3>{e.role}</h3><p className="tl-org">{e.org}</p><p className="tl-text">{e.text}</p></div>
+     </article>))}</div>
+   </section>
+
+   <section id="education" className="section education-section">
+    <div className="reveal section-head"><p className="pill"><i/> Education</p><h2 className="section-title split"><W>WHERE</W> <W d={70}>I</W> <W grad d={160}>STUDIED</W></h2></div>
+    <div className="edu-grid">{edu.map((e,i)=>(
+     <article key={e.degree} className="glass edu-card reveal" style={{transitionDelay:`${i*80}ms`}} onMouseMove={tilt} onMouseLeave={untilt}>
+      <div className="edu-top"><span className="edu-icon" aria-hidden="true">🎓</span><span className="edu-score">{e.score}</span></div>
+      <p className="tl-date">{e.date}</p><h3>{e.degree}</h3><p className="tl-org">{e.org}</p><p className="tl-text">{e.text}</p>
      </article>))}</div>
    </section>
 
