@@ -57,7 +57,7 @@ function Scene({loader,posterFirst,posterLast,label,className='',trackClass='',f
  return(
   <div ref={trackRef} className={`scene-track ${trackClass}`}>
    <div className={`scene-stage ${className}`}>
-    <img src={reduced?posterLast:posterFirst} alt="" aria-hidden="true" className="scene-poster" style={{opacity:loaded>.02?0:1}}/>
+    <img src={reduced?posterLast:posterFirst} alt="" aria-hidden="true" className="scene-poster" style={{objectPosition:`${focal*100}% 50%`,opacity:loaded>.02?0:1}}/>
     <canvas ref={canvasRef} className="scene-canvas" role="img" aria-label={label}/>
     <div className="scene-scrim" aria-hidden="true"/><div className="scene-vignette" aria-hidden="true"/><div className="film-grain" aria-hidden="true"/>
     {loaded>0&&loaded<1&&<div className="scene-loading"><i style={{width:`${Math.round(loaded*100)}%`}}/></div>}
@@ -87,7 +87,7 @@ export default function App(){
   {/* SCENE 1 — WALK IN (hero) */}
   <section id="top" className="scene-wrap">
    <Scene loader={()=>import('./segwalk.js').then(m=>m.walkFrames)} posterFirst={walkPosterFirst} posterLast={walkPosterLast}
-    label="Laxmikant Sharma walks into his studio as you scroll" trackClass="hero-track" onProgress={setHeroP}>
+    label="Laxmikant Sharma walks into his studio as you scroll" trackClass="hero-track" focal={.72} onProgress={setHeroP}>
     {p=>{const intro=ease(seg(p,0,.18)),role=ease(seg(p,.55,.85));return(<>
      <div className="scene-copy">
       <p className="pill"><i/> 01 · Scroll — I am walking in</p>
@@ -115,27 +115,30 @@ export default function App(){
     </div>
    </section>
 
-   {/* SCENE 2 — LAPTOP / WORK, right before Skills */}
-   <section className="scene-wrap scene-panel-wrap" aria-label="Laxmikant working on his laptop">
-    <Scene loader={()=>import('./segwork.js').then(m=>m.workFrames)} posterFirst={workPosterFirst} posterLast={workPosterLast}
-     label="Laxmikant sits down and starts working on his laptop as you scroll" trackClass="panel-track" className="panel-stage">
-     {p=>{const t=ease(seg(p,.08,.4));return(<>
-      <div className="scene-copy panel-copy">
-       <p className="pill"><i/> 02 · Take a seat</p>
-       <h2 className="panel-title" style={{opacity:t,transform:`translateY(${lerp(40,0,t)}px)`}}>NOW,<br/><span className="grad">TO WORK</span></h2>
-       <p className="hero-sub" style={{opacity:ease(seg(p,.35,.65))}}>I build web apps with Python &amp; React</p>
-      </div>
-      <div className="scene-rail" aria-hidden="true"><span className="rail-num">02</span><span className="rail-line"><i style={{transform:`scaleY(${p})`}}/></span><span className="rail-label">Work</span></div>
-     </>)}}
-    </Scene>
-   </section>
-
-   <section id="skills" className="section">
-    <div className="reveal section-head"><p className="pill"><i/> Skills</p><h2 className="section-title">MY <span className="grad">TOOLBOX</span></h2></div>
-    <div className="skills-grid">{skills.map(([name,desc,mark],i)=>(
-     <article key={name} className="glass skill reveal" style={{transitionDelay:`${i*55}ms`}} onMouseMove={tilt} onMouseLeave={untilt}>
-      <span className="skill-mark">{mark}</span><h3>{name}</h3><p>{desc}</p><span className="skill-num">0{i+1}</span>
-     </article>))}</div>
+   {/* SCENE 2 + SKILLS — video LEFT, skills RIGHT */}
+   <section id="skills" className="section skills-section">
+    <div className="skills-layout">
+     <div className="skills-video">
+      <Scene loader={()=>import('./segwork.js').then(m=>m.workFrames)} posterFirst={workPosterFirst} posterLast={workPosterLast}
+       label="Laxmikant sits down and starts working on his laptop as you scroll" trackClass="panel-track skills-track" className="panel-stage skills-stage" focal={.68}>
+       {p=>{const t=ease(seg(p,.08,.4));return(<>
+        <div className="scene-copy panel-copy">
+         <p className="pill"><i/> 02 · Take a seat</p>
+         <h2 className="panel-title" style={{opacity:t,transform:`translateY(${lerp(28,0,t)}px)`}}>NOW, <span className="grad">TO WORK</span></h2>
+         <p className="hero-sub" style={{opacity:ease(seg(p,.35,.65))}}>I build web apps with Python &amp; React</p>
+        </div>
+        <div className="scene-rail" aria-hidden="true"><span className="rail-num">02</span><span className="rail-line"><i style={{transform:`scaleY(${p})`}}/></span><span className="rail-label">Work</span></div>
+       </>)}}
+      </Scene>
+     </div>
+     <div className="skills-side">
+      <div className="reveal section-head skills-head"><p className="pill"><i/> Skills</p><h2 className="section-title">MY <span className="grad">TOOLBOX</span></h2></div>
+      <div className="skills-grid">{skills.map(([name,desc,mark],i)=>(
+       <article key={name} className="glass skill reveal" style={{transitionDelay:`${i*55}ms`}} onMouseMove={tilt} onMouseLeave={untilt}>
+        <span className="skill-mark">{mark}</span><h3>{name}</h3><p>{desc}</p><span className="skill-num">0{i+1}</span>
+       </article>))}</div>
+     </div>
+    </div>
    </section>
 
    <section id="experience" className="section">
@@ -160,7 +163,7 @@ export default function App(){
    {/* SCENE 3 — HEY / WAVE, replacing last photo, with contact CTA */}
    <section id="contact" className="scene-wrap scene-panel-wrap" aria-label="Laxmikant waves hello">
     <Scene loader={()=>import('./segwave.js').then(m=>m.waveFrames)} posterFirst={wavePosterFirst} posterLast={wavePosterLast}
-     label="Laxmikant turns to the camera, smiles and waves hello as you scroll" trackClass="panel-track wave-track" className="panel-stage">
+     label="Laxmikant turns to the camera, smiles and waves hello as you scroll" trackClass="panel-track wave-track" className="panel-stage" focal={.72}>
      {p=>{const t=ease(seg(p,.1,.45)),cta=ease(seg(p,.55,.85));return(<>
       <div className="scene-copy panel-copy">
        <p className="pill"><i/> 03 · Hello! 👋</p>
