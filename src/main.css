@@ -140,3 +140,8 @@
  *,*::before,*::after{animation:none!important;transition:none!important}
  .reveal{opacity:1;transform:none}.film-grain{display:none}
 }
+
+/* hero label fixes */
+.stage-rail{white-space:nowrap}.stage-rail *{white-space:nowrap}
+.hero-copy{padding-top:90px}
+@media(max-width:900px){.stage-rail{display:none}}
