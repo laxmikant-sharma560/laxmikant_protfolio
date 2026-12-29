@@ -122,11 +122,6 @@ export default function App(){
       <Scene loader={()=>import('./segwork.js').then(m=>m.workFrames)} posterFirst={workPosterFirst} posterLast={workPosterLast}
        label="Laxmikant sits down and starts working on his laptop as you scroll" trackClass="panel-track skills-track" className="panel-stage skills-stage" focal={.68}>
        {p=>{const t=ease(seg(p,.08,.4));return(<>
-        <div className="scene-copy panel-copy">
-         <p className="pill"><i/> 02 · Take a seat</p>
-         <h2 className="panel-title" style={{opacity:t,transform:`translateY(${lerp(28,0,t)}px)`}}>NOW, <span className="grad">TO WORK</span></h2>
-         <p className="hero-sub" style={{opacity:ease(seg(p,.35,.65))}}>I build web apps with Python &amp; React</p>
-        </div>
         <div className="scene-rail" aria-hidden="true"><span className="rail-num">02</span><span className="rail-line"><i style={{transform:`scaleY(${p})`}}/></span><span className="rail-label">Work</span></div>
        </>)}}
       </Scene>
@@ -163,9 +158,9 @@ export default function App(){
    {/* SCENE 3 — HEY / WAVE, replacing last photo, with contact CTA */}
    <section id="contact" className="scene-wrap scene-panel-wrap" aria-label="Laxmikant waves hello">
     <Scene loader={()=>import('./segwave.js').then(m=>m.waveFrames)} posterFirst={wavePosterFirst} posterLast={wavePosterLast}
-     label="Laxmikant turns to the camera, smiles and waves hello as you scroll" trackClass="panel-track wave-track" className="panel-stage" focal={.72}>
+     label="Laxmikant turns to the camera, smiles and waves hello as you scroll" trackClass="panel-track wave-track" className="panel-stage" focal={.84}>
      {p=>{const t=ease(seg(p,.1,.45)),cta=ease(seg(p,.55,.85));return(<>
-      <div className="scene-copy panel-copy">
+      <div className="scene-copy panel-copy wave-copy">
        <p className="pill"><i/> 03 · Hello! 👋</p>
        <h2 className="panel-title" style={{opacity:t,transform:`translateY(${lerp(40,0,t)}px)`}}>LET&rsquo;S BUILD<br/><span className="grad">SOMETHING GREAT</span></h2>
        <p className="contact-text scene-contact-text" style={{opacity:cta}}>Open to Python / Associate Software Developer roles in Indore and beyond.</p>
