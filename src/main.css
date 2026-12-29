@@ -183,3 +183,58 @@
  .scene-stage{position:relative;height:100svh}
  .panel-stage{height:min(92svh,860px);top:0}
 }
+
+/* ── No-overlap fix: glass copy panels + skills split ── */
+/* Copy sits in its own glass panel bottom-left; subject stays centre/right, clear of text */
+.scene-copy{
+ left:clamp(18px,4.5vw,64px);bottom:clamp(76px,10vh,110px);
+ width:min(430px,calc(100vw - 120px));
+ padding:clamp(20px,2.6vw,30px);border-radius:26px;
+ border:1px solid rgba(255,255,255,.16);
+ background:linear-gradient(155deg,rgba(12,10,34,.72),rgba(8,8,24,.52));
+ backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);
+ box-shadow:0 28px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.1);
+ pointer-events:none;
+}
+.scene-copy .hero-actions{pointer-events:auto}
+.panel-copy{left:clamp(18px,3vw,36px);bottom:clamp(24px,4vh,40px);width:min(400px,calc(100% - 110px))}
+.hero-title{font-size:clamp(36px,4.6vw,58px);line-height:1.02;margin-top:16px;text-shadow:none}
+.panel-title{font-size:clamp(34px,4vw,52px);line-height:1.02;margin-top:16px;text-shadow:none}
+.hero-sub{font-size:clamp(12px,1.25vw,15px);margin-top:14px;text-shadow:none;line-height:1.55}
+.scene-contact-text{font-size:15px;margin-top:14px}
+.hero-actions{margin-top:20px;gap:10px}
+.hero-actions .btn-primary,.hero-actions .btn-ghost{padding:12px 20px;font-size:14px}
+.contact-loc{margin-top:16px;font-size:14px}
+/* scrim only behind panel corner, subject fully visible */
+.scene-scrim{background:radial-gradient(560px 420px at 12% 88%,rgba(5,5,16,.5),transparent 68%),linear-gradient(180deg,rgba(5,5,16,.3) 0%,transparent 16%)}
+.scene-vignette{background:radial-gradient(ellipse at 66% 42%,transparent 64%,rgba(3,3,12,.34) 100%)}
+.scroll-cue{left:auto;right:clamp(64px,7vw,110px);transform:none;bottom:34px}
+/* Skills: video LEFT, skills RIGHT */
+.skills-section{max-width:1320px}
+.skills-layout{display:grid;gap:clamp(22px,3.5vw,44px);align-items:start}
+.skills-video{min-width:0}
+.skills-track{height:240vh}
+.skills-stage{height:min(84svh,780px);top:96px}
+.skills-head{margin-bottom:30px}
+.skills-head .section-title{font-size:clamp(38px,4.6vw,62px)}
+.skills-side .skills-grid{grid-template-columns:1fr 1fr}
+.skills-side .skill{padding:24px 22px}
+@media(min-width:1024px){
+ .skills-layout{grid-template-columns:1.02fr .98fr}
+ .skills-side{position:sticky;top:104px}
+}
+@media(max-width:1023px){
+ .skills-track{height:190vh}
+ .skills-stage{top:84px;height:min(72svh,640px)}
+}
+@media(max-width:640px){
+ .scene-copy{left:16px;right:16px;width:auto;bottom:84px;padding:20px}
+ .panel-copy{left:16px;right:16px;width:auto;bottom:20px}
+ .hero-title{font-size:clamp(32px,9.5vw,42px)}
+ .panel-title{font-size:clamp(30px,9vw,40px)}
+ .scroll-cue{display:none}
+ .skills-side .skills-grid{grid-template-columns:1fr 1fr;gap:12px}
+ .skills-side .skill{padding:18px 16px}
+ .skill h3{font-size:17px}
+}
+@media(prefers-reduced-motion:reduce){.skills-track{height:auto}.skills-stage{top:0}}
