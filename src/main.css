@@ -385,3 +385,7 @@ html{scroll-padding-top:112px}
 /* navbar overlap fix hero */
 .hero-stage{padding-top:96px}
 @media(max-width:700px){.hero-stage{padding-top:84px}}
+/* navbar premium */
+.nav{backdrop-filter:blur(18px) saturate(1.4);background:rgba(10,10,24,.55);border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.nav a{transition:color .3s,letter-spacing .3s}
+.nav .logo{font-weight:900;letter-spacing:.04em}
