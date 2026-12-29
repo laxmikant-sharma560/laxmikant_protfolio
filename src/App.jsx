@@ -21,7 +21,7 @@ const exp=[
  {date:'2022 — 2026',role:'B.Tech, Computer Science',org:'IPS Academy, Indore',text:'Institute of Engineering and Science. Graduated 2026 with a focus on software development and data.'},
 ]
 
-function useReveal(){useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>e.isIntersecting&&e.target.classList.add('in')),{threshold:.1});document.querySelectorAll('.reveal').forEach(el=>io.observe(el));return()=>io.disconnect()},[])}
+function useReveal(){useEffect(()=>{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target);setTimeout(()=>{e.target.style.transitionDelay='0ms'},1100)}}),{threshold:.12,rootMargin:'0px 0px -6% 0px'});document.querySelectorAll('.reveal,.split').forEach(el=>io.observe(el));return()=>io.disconnect()},[])}
 
 /* Reusable scroll-scrub cinematic scene.
    loader: () => import('./segX.js').then(m=>m.xFrames) — fetched only when near viewport.
@@ -67,6 +67,38 @@ function Scene({loader,posterFirst,posterLast,label,className='',trackClass='',f
  )
 }
 
+
+/* Word-mask reveal for headlines (text only; scenes untouched) */
+const W=({children,grad=false,d=0})=>(<span className="word-mask"><span className={`word${grad?' grad':''}`} style={{transitionDelay:`${d}ms`}}>{children}</span></span>)
+
+function CountUp({value,suffix=''}){
+ const ref=useRef(null);const [n,setN]=useState(()=>reducedMotion()?value:(value>100?value-26:0))
+ useEffect(()=>{
+  if(reducedMotion())return
+  const el=ref.current;if(!el)return
+  let raf=0
+  const io=new IntersectionObserver(es=>{if(!es.some(e=>e.isIntersecting))return;io.disconnect()
+   const from=value>100?value-26:0,t0=performance.now(),dur=1500
+   const step=t=>{const k=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-k,4);setN(Math.round(from+(value-from)*e));if(k<1)raf=requestAnimationFrame(step)}
+   raf=requestAnimationFrame(step)},{threshold:.5})
+  io.observe(el);return()=>{io.disconnect();cancelAnimationFrame(raf)}
+ },[value])
+ return <strong ref={ref}>{n}{suffix}</strong>
+}
+
+function CursorGlow(){
+ const ref=useRef(null)
+ useEffect(()=>{
+  if(reducedMotion()||!window.matchMedia('(pointer:fine)').matches)return
+  const el=ref.current;let x=innerWidth/2,y=innerHeight/3,tx=x,ty=y,raf=0,on=false
+  const move=e=>{tx=e.clientX;ty=e.clientY;if(!on){on=true;el.classList.add('on');tick()}}
+  const tick=()=>{x+=(tx-x)*.08;y+=(ty-y)*.08;el.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`;raf=requestAnimationFrame(tick)}
+  addEventListener('pointermove',move,{passive:true})
+  return()=>{removeEventListener('pointermove',move);cancelAnimationFrame(raf)}
+ },[])
+ return <div ref={ref} className="cursor-glow" aria-hidden="true"/>
+}
+
 const roles=['Python Developer','Django Developer','React Developer','Full Stack Developer']
 function RotatingRole(){
  const [i,setI]=useState(0)
@@ -83,21 +115,38 @@ function RotatingRole(){
 
 export default function App(){
  const [heroP,setHeroP]=useState(0)
+ const [scrollP,setScrollP]=useState(0)
+ const [showTop,setShowTop]=useState(false)
  const [navHidden,setNavHidden]=useState(false)
+ useEffect(()=>{let raf=0;const on=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{const h=document.documentElement,max=h.scrollHeight-innerHeight;setScrollP(max>0?clamp(scrollY/max):0);setShowTop(scrollY>900)})};on();addEventListener('scroll',on,{passive:true});addEventListener('resize',on);return()=>{removeEventListener('scroll',on);removeEventListener('resize',on);cancelAnimationFrame(raf)}},[])
+ useEffect(()=>{
+  if(reducedMotion()||!window.matchMedia('(pointer:fine)').matches)return
+  const clean=[]
+  document.querySelectorAll('.btn-primary,.btn-ghost,.nav-cta,.back-top').forEach(el=>{
+   const move=e=>{const r=el.getBoundingClientRect();el.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.18}px,${(e.clientY-r.top-r.height/2)*.28-2}px)`}
+   const leave=()=>{el.style.transform=''}
+   el.addEventListener('pointermove',move);el.addEventListener('pointerleave',leave);clean.push(()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerleave',leave)})
+  })
+  document.querySelectorAll('.skill,.project,.tl-card').forEach(el=>{
+   const move=e=>{const r=el.getBoundingClientRect();el.style.setProperty('--mx',`${e.clientX-r.left}px`);el.style.setProperty('--my',`${e.clientY-r.top}px`)}
+   el.addEventListener('pointermove',move);clean.push(()=>el.removeEventListener('pointermove',move))
+  })
+  return()=>clean.forEach(f=>f())
+ },[])
  useEffect(()=>{const el=document.getElementById('contact');if(!el)return;const io=new IntersectionObserver(es=>es.forEach(e=>setNavHidden(e.isIntersecting)),{rootMargin:'-42% 0px -42% 0px',threshold:0});io.observe(el);return()=>io.disconnect()},[])
  useReveal()
- const tilt=e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;e.currentTarget.style.transform=`perspective(900px) rotateY(${x*7}deg) rotateX(${-y*7}deg) translateY(-6px)`}
+ const tilt=e=>{const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;e.currentTarget.style.transform=`perspective(900px) rotateY(${x*4.5}deg) rotateX(${-y*4.5}deg) translateY(-5px)`}
  const untilt=e=>{e.currentTarget.style.transform=''}
 
  return(<div className="site">
-  <div className="ambient" aria-hidden="true"><i className="orb o1"/><i className="orb o2"/><i className="orb o3"/></div>
+  <div className="ambient" aria-hidden="true"><i className="orb o1"/><i className="orb o2"/><i className="orb o3"/></div><CursorGlow/>
   <header className={`nav${navHidden?' nav-hidden':''}`} aria-hidden={navHidden}>
    <nav className="nav-in">
     <a href="#top" className="logo">LAXMIKANT<span>.</span></a>
     <div className="nav-links"><a href="#about">About</a><a href="#skills">Skills</a><a href="#experience">Experience</a><a href="#projects">Projects</a></div>
     <a href="#contact" className="nav-cta">Hire me <span>↗</span></a>
    </nav>
-   <div className="nav-progress" style={{transform:`scaleX(${heroP})`}}/>
+   <div className="nav-progress" style={{transform:`scaleX(${scrollP})`}}/>
   </header>
 
   {/* SCENE 1 — WALK IN (hero) */}
@@ -124,13 +173,13 @@ export default function App(){
      <span className="about-glow about-glow-a" aria-hidden="true"/><span className="about-glow about-glow-b" aria-hidden="true"/>
      <div className="about-copy">
       <p className="pill"><i/> About me</p>
-      <h2 className="about-hi">Hi, I&rsquo;m <span className="grad">Laxmikant.</span></h2>
+      <h2 className="about-hi split"><W>Hi,</W> <W d={70}>I&rsquo;m</W> <W grad d={140}>Laxmikant.</W></h2>
       <p className="about-iam">I am a <RotatingRole/></p>
       <div className="about-text">
        <p>I am a <strong>2026 B.Tech Computer Science</strong> graduate from <strong>IPS Academy, Indore</strong>, with hands-on internship experience building Python and Django web applications, REST APIs and React interfaces — plus data analysis work with Pandas.</p>
        <p>I like turning ideas into working, database-backed products, and I am looking for my first full-time developer role.</p>
       </div>
-      <div className="stats">{[['2','Internships'],['4+','Projects'],['2026','B.Tech CSE']].map(([n,l])=><div key={l} className="stat"><strong>{n}</strong><span>{l}</span></div>)}</div>
+      <div className="stats">{[[2,'','Internships'],[4,'+','Projects'],[2026,'','B.Tech CSE']].map(([n,suf,l])=><div key={l} className="stat"><CountUp value={n} suffix={suf}/><span>{l}</span></div>)}</div>
      </div>
      <figure className="about-figure">
       <img src={sitting} alt="Portrait of Laxmikant Sharma" loading="lazy"/>
@@ -152,7 +201,7 @@ export default function App(){
       </Scene>
      </div>
      <div className="skills-side">
-      <div className="reveal section-head skills-head"><p className="pill"><i/> Skills</p><h2 className="section-title">MY <span className="grad">TOOLBOX</span></h2></div>
+      <div className="reveal section-head skills-head"><p className="pill"><i/> Skills</p><h2 className="section-title split"><W>MY</W> <W grad d={90}>TOOLBOX</W></h2></div>
       <div className="skills-grid">{skills.map(([name,desc,mark],i)=>(
        <article key={name} className="glass skill reveal" style={{transitionDelay:`${i*55}ms`}} onMouseMove={tilt} onMouseLeave={untilt}>
         <span className="skill-mark">{mark}</span><h3>{name}</h3><p>{desc}</p><span className="skill-num">0{i+1}</span>
@@ -162,7 +211,7 @@ export default function App(){
    </section>
 
    <section id="experience" className="section">
-    <div className="reveal section-head"><p className="pill"><i/> Experience</p><h2 className="section-title">WHERE I HAVE<br/><span className="grad">WORKED</span></h2></div>
+    <div className="reveal section-head"><p className="pill"><i/> Experience</p><h2 className="section-title split"><W>WHERE</W> <W d={70}>I</W> <W d={140}>HAVE</W><br/><W grad d={220}>WORKED</W></h2></div>
     <div className="timeline">{exp.map((e,i)=>(
      <article key={e.role} className="tl-item reveal" style={{transitionDelay:`${i*70}ms`}}>
       <span className="tl-dot"/><div className="glass tl-card"><p className="tl-date">{e.date}</p><h3>{e.role}</h3><p className="tl-org">{e.org}</p><p className="tl-text">{e.text}</p></div>
@@ -170,7 +219,7 @@ export default function App(){
    </section>
 
    <section id="projects" className="section">
-    <div className="reveal section-head"><p className="pill"><i/> Projects</p><h2 className="section-title">THINGS I HAVE<br/><span className="grad">BUILT</span></h2></div>
+    <div className="reveal section-head"><p className="pill"><i/> Projects</p><h2 className="section-title split"><W>THINGS</W> <W d={70}>I</W> <W d={140}>HAVE</W><br/><W grad d={220}>BUILT</W></h2></div>
     <div className="projects-grid">{projects.map((pr,i)=>(
      <article key={pr.title} className="glass project reveal" style={{transitionDelay:`${i*65}ms`}} onMouseMove={tilt} onMouseLeave={untilt}>
       <div className="project-top"><span className="project-num">{pr.n}</span><span className="project-tag">{pr.tag}</span></div>
@@ -200,6 +249,7 @@ export default function App(){
     </Scene>
    </section>
   </main>
-  <footer className="footer"><span>© {new Date().getFullYear()} Laxmikant Sharma</span><span>Python · Django · React</span><a href="#top">Back to top ↑</a></footer>
+  <a href="#top" aria-label="Back to top" className={`back-top${showTop&&!navHidden?' show':''}`}>↑</a>
+  <footer className="footer"><span>© {new Date().getFullYear()} Laxmikant Sharma</span><span>Python · Django · React</span><a href="#top" className="footer-top">Back to top ↑</a></footer>
  </div>)
 }
