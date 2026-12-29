@@ -1,4 +1,5 @@
-import { fullbody, sitting, style } from './photos.js';
+import { sitting, style } from './photos.js';
+import { poster, finalFrame } from './poster.js';
 import { useEffect, useRef, useState } from 'react'
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -57,44 +58,100 @@ function useReveal() {
 
 export default function App() {
   const trackRef = useRef(null)
+  const canvasRef = useRef(null)
+  const imagesRef = useRef([])
+  const progressRef = useRef({ target: 0, smooth: 0 })
   const [p, setP] = useState(0)
+  const [loaded, setLoaded] = useState(0)
+  const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   useReveal()
 
+  // Code-split: 2.2MB frames load after first paint; poster shows instantly.
   useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setP(1)
-      return
-    }
-    let raf = 0
-    const onScroll = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        const el = trackRef.current
-        if (!el) return
-        const total = el.offsetHeight - window.innerHeight
-        setP(clamp(-el.getBoundingClientRect().top / total))
+    if (reduced) return
+    let cancelled = false
+    import('./frames.js').then(({ frames }) => {
+      if (cancelled) return
+      const imgs = frames.map((src) => { const im = new Image(); im.src = src; return im })
+      imagesRef.current = imgs
+      let done = 0
+      imgs.forEach((im) => {
+        const fin = () => { done += 1; if (!cancelled) setLoaded(done / imgs.length) }
+        if (im.complete) fin(); else { im.onload = fin; im.onerror = fin }
+        im.decode?.().catch(() => {})
       })
-    }
-    onScroll()
-    window.addEventListener('scroll', onScroll, { passive: true })
-    window.addEventListener('resize', onScroll)
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      window.removeEventListener('resize', onScroll)
-      cancelAnimationFrame(raf)
-    }
-  }, [])
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [reduced])
 
-  // Stage timeline (scroll progress 0 → 1)
-  const walk = seg(p, 0.02, 0.34) // walks in from the left
-  const sit = seg(p, 0.34, 0.58) // desk rises, sitting photo
-  const work = seg(p, 0.58, 0.8) // code types on the laptop
-  const wave = seg(p, 0.8, 0.97) // hello / wave finale
+  // Scroll-scrub loop: lerp smoothed progress toward target, draw cover-fit frame.
+  useEffect(() => {
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext('2d')
+    if (!canvas || !ctx) return
+    let raf = 0
+    let lastIdx = -1
+    const draw = (idx) => {
+      const imgs = imagesRef.current
+      let im = imgs[idx]
+      if (!im?.complete || !im.naturalWidth) {
+        // nearest loaded frame fallback
+        for (let d = 1; d < imgs.length; d++) {
+          const a = imgs[idx - d], b = imgs[idx + d]
+          if (a?.complete && a.naturalWidth) { im = a; break }
+          if (b?.complete && b.naturalWidth) { im = b; break }
+        }
+      }
+      if (!im?.complete || !im.naturalWidth) return
+      const cw = canvas.width, ch = canvas.height
+      const scale = Math.max(cw / im.naturalWidth, ch / im.naturalHeight)
+      const w = im.naturalWidth * scale, h = im.naturalHeight * scale
+      // focal point slightly right of centre so he stays in frame on portrait crops
+      const x = (cw - w) * 0.62, y = (ch - h) * 0.5
+      ctx.fillStyle = '#070812'; ctx.fillRect(0, 0, cw, ch)
+      ctx.drawImage(im, x, y, w, h)
+    }
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      canvas.width = Math.round(canvas.clientWidth * dpr)
+      canvas.height = Math.round(canvas.clientHeight * dpr)
+      lastIdx = -1
+    }
+    resize()
+    window.addEventListener('resize', resize)
+    if (reduced) {
+      const im = new Image(); im.src = finalFrame
+      im.onload = () => { imagesRef.current = [im]; draw(0) }
+      setP(1)
+      return () => window.removeEventListener('resize', resize)
+    }
+    const tick = () => {
+      const el = trackRef.current
+      if (el) {
+        const total = el.offsetHeight - window.innerHeight
+        progressRef.current.target = total > 0 ? clamp(-el.getBoundingClientRect().top / total) : 0
+      }
+      const pr = progressRef.current
+      pr.smooth += (pr.target - pr.smooth) * 0.085
+      if (Math.abs(pr.target - pr.smooth) < 0.0004) pr.smooth = pr.target
+      const n = imagesRef.current.length
+      if (n) {
+        const idx = Math.round(pr.smooth * (n - 1))
+        if (idx !== lastIdx) { draw(idx); lastIdx = idx }
+      }
+      setP((prev) => (Math.abs(prev - pr.smooth) > 0.0015 ? pr.smooth : prev))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize) }
+  }, [reduced, loaded > 0])
 
   const stageText = (a, b) => ({
-    opacity: seg(p, a, a + 0.06) * (1 - seg(p, b - 0.05, b)),
-    transform: `translateY(${lerp(26, -18, seg(p, a, b))}px)`,
+    opacity: seg(p, a, a + 0.05) * (1 - seg(p, b - 0.04, b)),
+    transform: `translateY(${lerp(28, -16, seg(p, a, b))}px)`,
+    pointerEvents: 'none',
   })
+  const wave = seg(p, 0.82, 0.94)
 
   return (
     <div className="bg-[#070812] text-slate-100 antialiased overflow-x-clip selection:bg-violet-500/60">
@@ -117,41 +174,33 @@ export default function App() {
         <div className="h-0.5 bg-violet-500 origin-left" style={{ transform: `scaleX(${p})` }} />
       </header>
 
-      {/* ── Cinematic scroll hero ─────────────────────────────── */}
+      {/* ── Cinematic scroll-scrub hero (reel-style) ─────────── */}
       <section id="top" ref={trackRef} className="hero-track relative">
-        <div className="sticky top-0 h-[100svh] overflow-hidden">
-          {/* room */}
-          <div className="absolute inset-0 scene-bg" />
-          <div className="absolute inset-0 scene-grid" style={{ transform: `translateY(${p * -60}px)` }} />
-          <div className="orb orb-a" style={{ transform: `translate(${p * 90}px, ${p * -50}px)` }} />
-          <div className="orb orb-b" style={{ transform: `translate(${p * -70}px, ${p * 40}px)` }} />
-          {/* window */}
-          <div className="window" style={{ opacity: 0.35 + sit * 0.65 }}>
-            <span /><span /><span /><span />
-          </div>
-          {/* floor */}
-          <div className="floor" />
+        <div className="sticky top-0 h-[100svh] overflow-hidden bg-[#070812]">
+          <img src={poster} alt="" aria-hidden="true" className="hero-poster" style={{ opacity: loaded > 0.02 ? 0 : 1 }} />
+          <canvas ref={canvasRef} className="hero-canvas" aria-label="Laxmikant Sharma walks in, sits at his desk, works on a laptop and waves hello as you scroll" role="img" />
+          <div className="hero-scrim" aria-hidden="true" />
+          {loaded > 0 && loaded < 1 && (
+            <div className="hero-loading" aria-hidden="true"><i style={{ width: `${Math.round(loaded * 100)}%` }} /></div>
+          )}
 
-          {/* Stage captions */}
-          <div className="absolute left-5 right-5 top-24 z-20 sm:left-[7vw] sm:right-auto sm:top-[24vh] sm:max-w-xl">
-            <div className="stage-copy" style={stageText(0, 0.34)}>
+          <div className="hero-copy">
+            <div className="stage-copy" style={stageText(0, 0.3)}>
               <p className="eyebrow">Scroll down — I am walking in</p>
               <h1 className="hero-title">Hi, I am<br /><span className="grad">Laxmikant Sharma</span></h1>
-              <p className="hero-sub">Python Full Stack Developer · Indore, India</p>
             </div>
-            <div className="stage-copy" style={stageText(0.36, 0.58)}>
+            <div className="stage-copy" style={stageText(0.32, 0.55)}>
               <p className="eyebrow">Take a seat</p>
-              <h2 className="hero-title">I build web apps<br />with <span className="grad">Python &amp; React</span></h2>
-              <p className="hero-sub">Django backends, REST APIs and clean interfaces.</p>
+              <h2 className="hero-title">Python Full Stack<br /><span className="grad">Developer · Indore</span></h2>
             </div>
-            <div className="stage-copy" style={stageText(0.6, 0.8)}>
+            <div className="stage-copy" style={stageText(0.57, 0.8)}>
               <p className="eyebrow">Now, to work</p>
-              <h2 className="hero-title">Clean code.<br /><span className="grad">Real products.</span></h2>
-              <p className="hero-sub">MySQL · PostgreSQL · JavaScript · Pandas</p>
+              <h2 className="hero-title">I build web apps<br />with <span className="grad">Python &amp; React</span></h2>
+              <p className="hero-sub">Django · REST APIs · MySQL · PostgreSQL</p>
             </div>
-            <div className="stage-copy" style={{ opacity: wave, pointerEvents: wave > 0.6 ? 'auto' : 'none', transform: `translateY(${lerp(26, 0, wave)}px)` }}>
+            <div className="stage-copy" style={{ opacity: wave, transform: `translateY(${lerp(28, 0, wave)}px)`, pointerEvents: wave > 0.6 ? 'auto' : 'none' }}>
               <p className="eyebrow">Hello! 👋</p>
-              <h2 className="hero-title">Let us build<br /><span className="grad">something great</span></h2>
+              <h2 className="hero-title">Let&rsquo;s build<br /><span className="grad">something great</span></h2>
               <div className="mt-6 flex flex-wrap gap-3">
                 <a href="#projects" className="btn-primary">View my work</a>
                 <a href="#contact" className="btn-ghost">Contact me</a>
@@ -159,63 +208,12 @@ export default function App() {
             </div>
           </div>
 
-          {/* Walking in — full-body photo */}
-          <figure
-            className="photo-card photo-walk"
-            style={{
-              opacity: 1 - seg(p, 0.42, 0.56),
-              transform: `translateX(${lerp(-46, 0, walk)}vw) translateY(${Math.sin(walk * Math.PI * 6) * -8}px) rotate(${lerp(-3, 0, walk)}deg) scale(${lerp(0.92, 1, walk)})`,
-            }}
-          >
-            <img src={fullbody} alt="Laxmikant Sharma standing" />
-          </figure>
-
-          {/* Desk + laptop scene */}
-          <div className="desk-scene" style={{ opacity: sit, transform: `translateY(${lerp(90, 0, sit)}px)` }}>
-            <figure className="photo-card photo-sit">
-              <img src={sitting} alt="Laxmikant Sharma smiling at his desk" />
-            </figure>
-            <div className="desk">
-              <div className="laptop">
-                <div className="laptop-screen">
-                  <div className="code-bar"><i /><i /><i /><span>app.py</span></div>
-                  <pre className="code" style={{ clipPath: `inset(0 ${100 - work * 100}% 0 0)` }}>{`def build_future():
-    skills = ["Python", "Django",
-              "React", "REST APIs"]
-    return ship(skills)
-
-# Laxmikant Sharma
-# Indore, India`}</pre>
-                  <span className="caret" style={{ left: `${8 + work * 78}%` }} />
-                </div>
-                <div className="laptop-base" />
-              </div>
-              <div className="mug" aria-hidden="true">☕</div>
-              <div className="desk-top" />
-              <div className="desk-leg left" /><div className="desk-leg right" />
-            </div>
-          </div>
-
-          {/* Wave finale photo */}
-          <figure
-            className="photo-card photo-wave"
-            style={{
-              opacity: wave,
-              transform: `translateY(${lerp(70, 0, wave)}px) rotate(${Math.sin(wave * Math.PI * 3) * 2.2}deg) scale(${lerp(0.94, 1, wave)})`,
-            }}
-          >
-            <img src={style} alt="Laxmikant Sharma smiling" />
-            <figcaption className="wave-badge">👋 Hello!</figcaption>
-          </figure>
-
-          {/* scroll cue */}
-          <div className="scroll-cue" style={{ opacity: 1 - seg(p, 0.05, 0.16) }}>
+          <div className="scroll-cue" style={{ opacity: 1 - seg(p, 0.04, 0.14) }}>
             <span className="mouse"><i /></span> Scroll
           </div>
-          {/* stage dots */}
           <div className="stage-dots" aria-hidden="true">
-            {[0.1, 0.45, 0.68, 0.9].map((t) => (
-              <i key={t} className={p >= t - 0.08 ? 'on' : ''} />
+            {[0.12, 0.43, 0.68, 0.9].map((t) => (
+              <i key={t} className={p >= t - 0.1 ? 'on' : ''} />
             ))}
           </div>
         </div>
