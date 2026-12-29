@@ -1,3 +1,4 @@
+import { fullbody, sitting, style } from './photos.js';
 import { useEffect, useRef, useState } from 'react'
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -166,13 +167,13 @@ export default function App() {
               transform: `translateX(${lerp(-46, 0, walk)}vw) translateY(${Math.sin(walk * Math.PI * 6) * -8}px) rotate(${lerp(-3, 0, walk)}deg) scale(${lerp(0.92, 1, walk)})`,
             }}
           >
-            <img src="/laxmikant-fullbody.jpg" alt="Laxmikant Sharma standing" />
+            <img src={fullbody} alt="Laxmikant Sharma standing" />
           </figure>
 
           {/* Desk + laptop scene */}
           <div className="desk-scene" style={{ opacity: sit, transform: `translateY(${lerp(90, 0, sit)}px)` }}>
             <figure className="photo-card photo-sit">
-              <img src="/laxmikant-sitting.jpg" alt="Laxmikant Sharma smiling at his desk" />
+              <img src={sitting} alt="Laxmikant Sharma smiling at his desk" />
             </figure>
             <div className="desk">
               <div className="laptop">
@@ -203,7 +204,7 @@ export default function App() {
               transform: `translateY(${lerp(70, 0, wave)}px) rotate(${Math.sin(wave * Math.PI * 3) * 2.2}deg) scale(${lerp(0.94, 1, wave)})`,
             }}
           >
-            <img src="/laxmikant-style.jpg" alt="Laxmikant Sharma smiling" />
+            <img src={style} alt="Laxmikant Sharma smiling" />
             <figcaption className="wave-badge">👋 Hello!</figcaption>
           </figure>
 
@@ -238,7 +239,7 @@ export default function App() {
               ))}
             </div>
           </div>
-          <img src="/laxmikant-sitting.jpg" alt="Portrait of Laxmikant Sharma" className="about-photo" loading="lazy" />
+          <img src={sitting} alt="Portrait of Laxmikant Sharma" className="about-photo" loading="lazy" />
         </div>
       </section>
 
@@ -306,7 +307,7 @@ export default function App() {
       {/* ── Contact ───────────────────────────────────────────── */}
       <section id="contact" className="section pb-28">
         <div className="reveal contact-box">
-          <img src="/laxmikant-style.jpg" alt="Laxmikant Sharma" className="contact-photo" loading="lazy" />
+          <img src={style} alt="Laxmikant Sharma" className="contact-photo" loading="lazy" />
           <div>
             <p className="eyebrow">Contact</p>
             <h2 className="section-title">Let us talk 👋</h2>
