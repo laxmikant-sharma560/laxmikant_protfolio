@@ -1,4 +1,4 @@
-const sitting='/laxmikant-sitting.jpg';
+import { sitting } from './sitting.js';
 import { walkPosterFirst, walkPosterLast, workPosterFirst, workPosterLast, wavePosterFirst, wavePosterLast } from './segposters.js';
 import { useEffect, useRef, useState } from 'react'
 
@@ -32,7 +32,8 @@ function useReveal(){useEffect(()=>{const io=new IntersectionObserver(es=>es.for
    Track is tall, stage sticky; progress maps to frame index with lerp smoothing. */
 function Scene({loader,posterFirst,posterLast,label,className='',trackClass='',focal=.62,onProgress,children}){
  const trackRef=useRef(null),canvasRef=useRef(null),imagesRef=useRef([]),progRef=useRef({target:0,smooth:0})
- const [loaded,setLoaded]=useState(0),[p,setP]=useState(0)
+ const [loaded,setLoaded]=useState(0),[p,setP]=useState(0),[painted,setPainted]=useState(false)
+ const paintedRef=useRef(false)
  const reduced=reducedMotion()
  // lazy-load segment frames when approaching
  useEffect(()=>{
@@ -48,20 +49,20 @@ function Scene({loader,posterFirst,posterLast,label,className='',trackClass='',f
  useEffect(()=>{
   const canvas=canvasRef.current,ctx=canvas?.getContext('2d');if(!canvas||!ctx)return
   let raf=0,lastIdx=-1,visible=true
-  const draw=idx=>{const imgs=imagesRef.current;let im=imgs[idx];if(!im?.complete||!im.naturalWidth){for(let d=1;d<imgs.length;d++){const a=imgs[idx-d],b=imgs[idx+d];if(a?.complete&&a.naturalWidth){im=a;break}if(b?.complete&&b.naturalWidth){im=b;break}}}if(!im?.complete||!im.naturalWidth)return;const cw=canvas.width,ch=canvas.height,scale=Math.max(cw/im.naturalWidth,ch/im.naturalHeight),w=im.naturalWidth*scale,h=im.naturalHeight*scale,x=(cw-w)*focal,y=(ch-h)*.5;ctx.fillStyle='#050510';ctx.fillRect(0,0,cw,ch);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(im,x,y,w,h)}
-  const resize=()=>{const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.max(2,Math.round(canvas.clientWidth*dpr));canvas.height=Math.max(2,Math.round(canvas.clientHeight*dpr));lastIdx=-1}
-  resize();window.addEventListener('resize',resize)
+  const draw=idx=>{const imgs=imagesRef.current;let im=imgs[idx];if(!im?.complete||!im.naturalWidth){for(let d=1;d<imgs.length;d++){const a=imgs[idx-d],b=imgs[idx+d];if(a?.complete&&a.naturalWidth){im=a;break}if(b?.complete&&b.naturalWidth){im=b;break}}}if(!im?.complete||!im.naturalWidth)return false;const cw=canvas.width,ch=canvas.height,scale=Math.max(cw/im.naturalWidth,ch/im.naturalHeight),w=im.naturalWidth*scale,h=im.naturalHeight*scale,x=(cw-w)*focal,y=(ch-h)*.5;ctx.fillStyle='#050510';ctx.fillRect(0,0,cw,ch);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(im,x,y,w,h);return true}
+  const resize=()=>{const dpr=Math.min(window.devicePixelRatio||1,window.innerWidth<700?1.5:2);canvas.width=Math.max(2,Math.round(canvas.clientWidth*dpr));canvas.height=Math.max(2,Math.round(canvas.clientHeight*dpr));lastIdx=-1;if(imagesRef.current.length){const n=imagesRef.current.length;if(draw(Math.round(progRef.current.smooth*(n-1)))&&!paintedRef.current){paintedRef.current=true;setPainted(true)}}}
+  resize();window.addEventListener('resize',resize);window.addEventListener('orientationchange',resize)
   const vio=new IntersectionObserver(es=>{visible=es.some(e=>e.isIntersecting)},{rootMargin:'200px 0px'})
   if(trackRef.current)vio.observe(trackRef.current)
-  if(reduced){const im=new Image();im.src=posterLast;im.onload=()=>{imagesRef.current=[im];draw(0)};setP(1);onProgress?.(1);return()=>{window.removeEventListener('resize',resize);vio.disconnect()}}
-  const tick=()=>{raf=requestAnimationFrame(tick);if(!visible)return;const el=trackRef.current;if(el){const total=el.offsetHeight-window.innerHeight;progRef.current.target=total>0?clamp(-el.getBoundingClientRect().top/total):0}const pr=progRef.current;pr.smooth+=(pr.target-pr.smooth)*.09;if(Math.abs(pr.target-pr.smooth)<.0004)pr.smooth=pr.target;const n=imagesRef.current.length;if(n){const idx=Math.round(pr.smooth*(n-1));if(idx!==lastIdx){draw(idx);lastIdx=idx}}setP(prev=>{if(Math.abs(prev-pr.smooth)>.0015){onProgress?.(pr.smooth);return pr.smooth}return prev})}
+  if(reduced){const im=new Image();im.src=posterLast;im.onload=()=>{imagesRef.current=[im];if(draw(0)){paintedRef.current=true;setPainted(true)}};setP(1);onProgress?.(1);return()=>{window.removeEventListener('resize',resize);window.removeEventListener('orientationchange',resize);vio.disconnect()}}
+  const tick=()=>{raf=requestAnimationFrame(tick);if(!visible)return;const el=trackRef.current;if(el){const total=el.offsetHeight-window.innerHeight;progRef.current.target=total>0?clamp(-el.getBoundingClientRect().top/total):0}const pr=progRef.current;pr.smooth+=(pr.target-pr.smooth)*.09;if(Math.abs(pr.target-pr.smooth)<.0004)pr.smooth=pr.target;const n=imagesRef.current.length;if(n){const idx=Math.round(pr.smooth*(n-1));if(idx!==lastIdx||!paintedRef.current){if(draw(idx)){lastIdx=idx;if(!paintedRef.current){paintedRef.current=true;setPainted(true)}}}}setP(prev=>{if(Math.abs(prev-pr.smooth)>.0015){onProgress?.(pr.smooth);return pr.smooth}return prev})}
   raf=requestAnimationFrame(tick)
-  return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);vio.disconnect()}
+  return()=>{cancelAnimationFrame(raf);window.removeEventListener('resize',resize);window.removeEventListener('orientationchange',resize);vio.disconnect()}
  },[reduced,loaded>0]) // eslint-disable-line
  return(
   <div ref={trackRef} className={`scene-track ${trackClass}`}>
    <div className={`scene-stage ${className}`}>
-    <img src={reduced?posterLast:posterFirst} alt="" aria-hidden="true" className="scene-poster" style={{objectPosition:`${focal*100}% 50%`,opacity:loaded>.02?0:1}}/>
+    <img src={reduced?posterLast:posterFirst} alt="" aria-hidden="true" className="scene-poster" style={{objectPosition:`${focal*100}% 50%`,opacity:painted?0:1}}/>
     <canvas ref={canvasRef} className="scene-canvas" role="img" aria-label={label}/>
     <div className="scene-scrim" aria-hidden="true"/><div className="scene-vignette" aria-hidden="true"/><div className="film-grain" aria-hidden="true"/>
     {loaded>0&&loaded<1&&<div className="scene-loading"><i style={{width:`${Math.round(loaded*100)}%`}}/></div>}
